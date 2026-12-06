@@ -117,6 +117,11 @@ def open_adversarial():
     return AdversarialGui().run()
 
 
+def open_bayesian():
+    from bayesian.gui import BayesianGui
+    return BayesianGui().run()
+
+
 grid = create_random_map()
 agent = Agent(grid)
 gui = Gui(
@@ -127,6 +132,7 @@ gui = Gui(
     custom_grid_names=[name for name, _ in custom_grids],
     on_custom_grid=select_custom_grid,
     on_adversarial=open_adversarial,
+    on_bayesian=open_bayesian,
 )
 
 
