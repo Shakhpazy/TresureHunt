@@ -1,6 +1,25 @@
 # TresureHunt
 This is for TCSS 435 AI
 
+## Bayesian inference
+
+Click **Bayesian inference** in the main window, or run it directly:
+
+```sh
+python -m bayesian.gui
+```
+
+Use the controls to run/pause, step, reset, change seeds, and choose noise/grid presets.
+Optional experiments and plots:
+
+```sh
+python -m pip install -r requirements-bayesian.txt
+python -m bayesian.play --seed 0 --configuration mixed --noise medium
+python -m bayesian.experiments
+```
+
+Generated experiment results are ignored by Git.
+
 ## Quick start
 
 Needs **Python 3.10 or newer**. From the project folder:
