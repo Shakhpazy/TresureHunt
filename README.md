@@ -20,6 +20,8 @@ python -m bayesian.experiments
 
 Generated experiment results are ignored by Git.
 
+The sensor model, method and results are in the [Bayesian inference report](#bayesian-inference-report).
+
 ## Quick start
 
 Needs **Python 3.10 or newer**. From the project folder:
@@ -376,6 +378,118 @@ Both algorithms were run at depths **2, 4 and 6** (a depth counts one move by on
 - **Outcome.** Every game was a win against a random opponent at every depth, so this table cannot show whether a deeper search plays better: a random opponent is too weak. The head-to-head comparison above plays the evaluation functions against each other instead.
 - **Limitation.** The Manhattan distance ignores walls, so an agent can shuffle in front of a wall that blocks the way to a treasure. I saw this in several stalled games, and a large share of games between two AIs (about 40 % to 65 %) end at the move limit with treasure left on the board. Node counts also depend on how long each game lasts (on map 1 at depth 2 the game ran to the limit), so compare the two algorithms at the same depth and map.
 
+## Bayesian inference report
+
+### Setup
+
+Maps are 20×20 and every open cell is reachable. The agent starts knowing the walls, the traps and **how many** treasures there are, but not where they are.
+
+| Grid | Walls | Treasures | Traps |
+|---|---|---|---|
+| open | 8% | 2 | 2 |
+| mixed | 15% | 3 | 2 |
+| dense | 23% | 4 | 3 |
+
+### Sensor model
+
+A scan takes one noisy reading of every unvisited open cell within Manhattan distance 2 of the agent. FP is the false-positive rate and FN the false-negative rate.
+
+| P(observation \| actual) | reads "treasure" | reads "no treasure" |
+|---|---|---|
+| cell has a treasure | 1 − FN | FN |
+| cell is empty | FP | 1 − FP |
+
+| Noise level | FP | FN |
+|---|---|---|
+| low | 0.05 | 0.05 |
+| medium | 0.10 | 0.20 |
+| high | 0.20 | 0.30 |
+
+Readings are independent, the agent knows FP and FN, and each cell is read at most 3 times. Entering a cell reveals exactly whether it holds a treasure.
+
+### Bayesian update
+
+The prior is uniform over every possible set of treasure locations. Each reading multiplies the weight of each set by the probability of that reading if the set were true (Bayes' rule), and the weights are then normalized. This is computed exactly, without listing the sets, by dynamic programming in log space (`bayesian/inference.py`).
+
+For example, with one treasure in one of two cells and a positive reading on the left cell at medium noise, P(left) = 0.8 / (0.8 + 0.1) = 0.889.
+
+The belief grid b(i, j) is each cell's probability of holding a treasure divided by the number of treasures left, so it sums to 1. Its entropy, in nats, is
+
+H = −Σ b(i, j) ln(b(i, j) + 10⁻¹²)
+
+### Decision policy
+
+The agent alternates one scan and one move. It picks the cell with the highest P(treasure) / (Manhattan distance + 1), keeps that target until it has visited it, and walks there with A* (a step costs 1, entering a trap costs 11, walls are blocked).
+
+### Results
+
+Ten seeds (0–9) for each of the 3 grids × 3 noise levels, 90 runs in all, with a limit of 800 moves per run. "Detect" means collecting the first treasure, and entropy at detection is read just before that move. Accuracy is the share of treasures collected.
+
+| Noise Level | Avg Steps to Detect Treasure | Avg Number of Scans | Avg Entropy at Detection | Detection Accuracy |
+|---|---|---|---|---|
+| Low Noise | 31.0 | 30.4 | 4.50 | 100.0% |
+| Medium Noise | 44.0 | 42.4 | 5.17 | 100.0% |
+| High Noise | 69.4 | 64.0 | 5.34 | 100.0% |
+
+By grid and noise level:
+
+| Grid | Noise | Steps to detect | Entropy at detection | Moves to collect all | Scans to collect all | Accuracy | Traps | Score |
+|---|---|---|---|---|---|---|---|---|
+| open | low | 27.2 | 4.32 | 97.2 | 95.6 | 100% | 0.0 | -28.6 |
+| open | medium | 50.5 | 5.30 | 176.7 | 146.2 | 100% | 0.0 | -68.4 |
+| open | high | 107.3 | 5.20 | 198.7 | 164.3 | 100% | 0.0 | -79.4 |
+| mixed | low | 36.4 | 4.44 | 131.3 | 116.8 | 100% | 0.0 | -35.7 |
+| mixed | medium | 52.9 | 5.07 | 177.1 | 142.1 | 100% | 0.1 | -59.1 |
+| mixed | high | 66.4 | 5.36 | 181.3 | 150.0 | 100% | 0.3 | -62.2 |
+| dense | low | 29.3 | 4.75 | 158.5 | 145.9 | 100% | 0.0 | -39.3 |
+| dense | medium | 28.5 | 5.13 | 226.4 | 171.7 | 100% | 0.1 | -73.7 |
+| dense | high | 34.5 | 5.47 | 264.0 | 179.3 | 100% | 0.2 | -93.1 |
+
+Score = 10 × treasures − 5 × traps − moves / 2 − seconds / 2. It includes computing time, so it varies very slightly between machines.
+
+### Belief heatmaps
+
+Mixed grid, medium noise, seed 0. Stars mark the true treasures, which the agent cannot see.
+
+![Belief at t=0, after 10 scans and at first detection](images/bayesian/heatmaps_medium.png)
+
+The prior is uniform. After 10 scans the strongest peak is a false positive: there is no treasure at that cell. At first detection the peak is on a real treasure.
+
+### Entropy over time
+
+Mixed grid, seed 0, at each noise level. Red points are treasure pickups.
+
+Low noise:
+
+![Entropy at low noise](images/bayesian/entropy_low.png)
+
+Medium noise:
+
+![Entropy at medium noise](images/bayesian/entropy_medium.png)
+
+High noise:
+
+![Entropy at high noise](images/bayesian/entropy_high.png)
+
+### Analysis
+
+- **Noise costs time, not accuracy.** Accuracy is 100% at every level because entering a cell is an exact check and every run finished within the move limit. Averaged over the grids, first detection took 31 steps at low noise, 44 at medium and 69 at high. Moves to collect everything also rose with noise on all three grids.
+- **Ten seeds is a small sample.** Seeds 0–9 overstate the gap, and seeds 100–109 gave 50, 48 and 80 steps, with low and medium reversed. Over 300 seeds per grid the order holds: 40, 47 and 61 steps to first detection, and 142, 176 and 229 moves to collect everything.
+- **Noisier sensors leave more uncertainty at detection** (average entropy 4.50, 5.17 and 5.34), because each positive reading is weaker evidence.
+- **Entropy does not only go down.** A positive reading concentrates the belief and lowers entropy. If the agent then finds the cell empty, entropy rises again.
+- **Pickups can raise entropy.** Removing a treasure the agent was sure about leaves only the less certain ones.
+- **Several treasures set a floor.** Because b sums to 1, entropy cannot fall below ln(treasures left) even when every location is known.
+
+### Reproduce
+
+```sh
+python -m pip install -r requirements-bayesian.txt
+python -m bayesian.experiments                              # the tables and plots above
+python -m bayesian.experiments --start-seed 100             # ten different seeds
+python -m bayesian.experiments --seeds 300 --no-plots --output results/bayesian/large   # the larger sample
+python -m bayesian.play --seed 5 --fp 0.3 --fn 0.4          # one run with custom noise
+```
+
 ## Requirements
 
 ### Repository review and verification
@@ -485,6 +599,7 @@ Repository review: OpenAI Codex was used to inspect the assignment coverage, rep
 
 Two-player GUI: OpenAI Codex assisted with the Pygame view, turn-by-turn session controller, connection to the existing window, interaction/regression tests, and documentation. The GUI reuses the existing adversarial searches, evaluations, generator, and move rules. Rendered previews and automated interactions were checked during development.
 
+
 Abdulrahman Elmi: I utilized Claude to assist me on working on my parts. I was responsible for the 10×10 change, the UCS skeleton and rename work, running the real window, taking the screenshots, and the pushes and merges. I also decided how the weights work. I ensured that the UCS followed design and look to match consistency with implementation of BFS and DFS by Yusuf.
 
 Claude wrote the UCS search with input validation, and the w:number display in the GUI.
@@ -493,3 +608,6 @@ Claude built the algorithm dropdown and added nodes_expanded to all three search
 Abdulrahman Elmi (Assignment 2): I again used Claude to help me complete my parts. I wrote the Greedy BFS algorithm following the heuristic function Yusuf used for A* search. Claude helped me verify correctness and accuracy of my implementation. I used Claude to write the tests and rewrite UCS to be the only one using random weights from 1-99. I also used it to polish UI, after adding Greedy BFS to the dropdown, it blocked other buttons, so I used it to quickly change how the dropdown menu opened. I also utilized it to show the heuristic values on UI and console.
 
 Abdulrahman Elmi(Assgnment 3):I wrote the skeleton code for the alphabeta algorithm and searCher class after coming to a consensus with the rules decided. I utilized AI to complete the parts of code I had trouble with, like effectively using the evaluating functions we defined and displaying all snapshots and states in the terminal. I also used AI to write test cases to unit test functions I wrote. 
+
+
+Abdulrahman Elmi(Assgnment 4): Bayesian report update, Claude reviewed the Bayesian module against the assignment, changed the entropy calculation to the course formula, added the per-noise summary table, entropy logging after pickups and treasure markers on the heatmaps, updated the tests, ran the experiments, and wrote the Bayesian inference report section.
