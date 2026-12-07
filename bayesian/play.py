@@ -28,7 +28,7 @@ def main(argv=None):
     session = BayesianSession(args.seed, args.configuration, sensor, args.max_moves)
     while session.step():
         if not args.quiet:
-            print(f"{session.last_action} | entropy {session.belief.entropy():.3f} bits")
+            print(f"{session.last_action} | entropy {session.belief.entropy():.3f} nats")
     print(json.dumps(session.result(), indent=2))
     if args.plots:
         from bayesian.plots import save_plots

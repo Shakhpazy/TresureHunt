@@ -11,7 +11,7 @@ def test_uniform_prior_and_multiple_treasures():
     belief = Belief(range(5), 2)
     assert list(belief.marginals().values()) == pytest.approx([0.4] * 5)
     assert list(belief.posterior().values()) == pytest.approx([0.2] * 5)
-    assert belief.entropy() == pytest.approx(math.log2(math.comb(5, 2)))
+    assert belief.entropy() == pytest.approx(math.log(5))
 
 
 @pytest.mark.parametrize("count", [1, 2, 3])
@@ -29,8 +29,24 @@ def test_posterior_and_entropy_match_exhaustive_bayes(count):
     assert belief.marginals() == pytest.approx(expected)
     assert sum(belief.posterior().values()) == pytest.approx(1)
     assert sum(belief.marginals().values()) == pytest.approx(count)
-    entropy = -sum(weight / total * math.log2(weight / total) for weight in weights.values())
+    entropy = -sum(value / count * math.log(value / count) for value in expected.values())
     assert belief.entropy() == pytest.approx(entropy)
+
+
+@pytest.mark.parametrize("count", [2, 3, 4])
+def test_entropy_floor_is_log_of_treasures_left_when_all_are_located(count):
+    belief = Belief(range(10), count)
+    belief.update([(cell, cell < count) for cell in range(10)], SensorModel(0, 0))
+    assert belief.entropy() == pytest.approx(math.log(count))
+
+
+def test_entropy_is_never_negative():
+    certain = Belief([0, 1], 1)
+    certain.update([(0, True)], SensorModel(0, 0))
+    finished = Belief([0, 1], 0)
+    for belief in (certain, finished):
+        assert belief.entropy() == 0.0
+        assert math.copysign(1, belief.entropy()) == 1
 
 
 def test_single_treasure_hand_calculation():

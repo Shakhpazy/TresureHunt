@@ -113,20 +113,12 @@ class Belief:
                                  + suffix[index + 1][count - 1 - left])
             probability = math.exp(values[index][1] + numerator - partition) if count else 0.0
             marginals[cell] = min(1.0, max(0.0, probability))
-        expected_log = 0.0
-        for cell, (absent, present) in self.evidence.items():
-            probability = marginals[cell]
-            if absent != -math.inf:
-                expected_log += (1 - probability) * absent
-            if present != -math.inf:
-                expected_log += probability * present
-        entropy = max(0.0, (partition - expected_log) / math.log(2))
-        self._cache = marginals, entropy
+        self._cache = marginals
         return self._cache
 
     def marginals(self):
         """P(cell contains a remaining treasure); sums to the remaining count."""
-        return self._calculate()[0].copy()
+        return self._calculate().copy()
 
     def posterior(self):
         """Location of a uniformly selected remaining treasure; sums to one, or zero at completion."""
@@ -135,8 +127,9 @@ class Belief:
         return {cell: value / total if total else 0.0 for cell, value in marginal.items()}
 
     def entropy(self):
-        """Joint entropy in bits over possible remaining treasure sets."""
-        return self._calculate()[1]
+        """Course formula H = -sum b ln b over posterior(), in nats."""
+        # 1e-12 keeps log defined where b is 0; max() hides the tiny negative it causes when b is 1.
+        return max(0.0, -sum(b * math.log(b + 1e-12) for b in self.posterior().values()))
 
     def high_probability_cells(self, limit=5):
         if limit < 0:

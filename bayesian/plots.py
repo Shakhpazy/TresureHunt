@@ -27,7 +27,7 @@ def save_plots(session, directory):
     figure, axis = plt.subplots(figsize=(9, 4))
     axis.plot([row["scan"] for row in session.entropy_history],
               [row["entropy"] for row in session.entropy_history], linewidth=1.5)
-    axis.set(xlabel="Scan batch (0 = prior)", ylabel="Joint treasure-set entropy (bits)",
+    axis.set(xlabel="Scan batch (0 = prior)", ylabel="Belief entropy (nats)",
              title="Uncertainty after each scan (includes intervening exact visits)")
     axis.grid(alpha=0.2)
     figure.tight_layout()
