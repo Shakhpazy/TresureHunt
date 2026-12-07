@@ -64,6 +64,9 @@ class Environment:
         self.sensor = sensor if sensor is not None else NOISE_LEVELS["medium"]
         self.rng = random.Random(seed + 1_000_003)
         self.size = len(self.grid)
+        # Ground truth for scoring the plots; the agent must never read this.
+        self.treasure_positions = frozenset((row, col) for row in range(self.size) for col in range(self.size)
+                                            if self.grid[row][col] == TREASURE)
         self.position = next((row, col) for row in range(self.size) for col in range(self.size)
                              if self.grid[row][col] == START)
         self.total_treasures = CONFIGURATIONS[configuration]["treasures"]
