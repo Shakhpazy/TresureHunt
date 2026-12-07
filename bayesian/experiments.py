@@ -31,6 +31,27 @@ def summary_table(results):
     return "\n".join(lines)
 
 
+def noise_table(results):
+    """The assignment's layout: one row per noise level, pooling the grid configurations.
+
+    Detection is the first treasure collected, with entropy read just before that move.
+    Accuracy is the share of treasures collected, over every run. The other columns
+    can only average the runs that detected something.
+    """
+    lines = ["| Noise Level | Avg Steps to Detect Treasure | Avg Number of Scans | Avg Entropy at Detection | Detection Accuracy |",
+             "|---|---|---|---|---|"]
+    for noise in NOISE_LEVELS:
+        group = [row for row in results if row["noise"] == noise]
+        if not group:
+            continue
+        first = [row["first_detection"] for row in group if row["first_detection"] is not None]
+        values = [f"{mean(row[key] for row in first):.{digits}f}" if first else "n/a"
+                  for key, digits in (("moves", 1), ("scans", 1), ("entropy", 2))]
+        accuracy = f"{mean(row['accuracy'] for row in group):.1%}"
+        lines.append("| " + " | ".join([f"{noise.capitalize()} Noise", *values, accuracy]) + " |")
+    return "\n".join(lines)
+
+
 def run_experiments(seeds, output, max_moves=800, plots=True):
     seeds = list(seeds)
     if not seeds:
@@ -64,7 +85,7 @@ def run_experiments(seeds, output, max_moves=800, plots=True):
         writer = csv.DictWriter(stream, fieldnames=["configuration", "noise", "seed", "scan", "moves", "entropy"])
         writer.writeheader()
         writer.writerows(history)
-    table = summary_table(results)
+    table = noise_table(results) + "\n\n" + summary_table(results)
     (directory / "summary.md").write_text(table + "\n", encoding="utf-8")
     print(table)
     return results

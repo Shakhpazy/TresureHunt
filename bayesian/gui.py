@@ -90,7 +90,7 @@ class BayesianGui:
                  f"Treasures: {result['treasures']} / {result['total_treasures']}",
                  f"Moves: {session.moves} / {session.max_moves}",
                  f"Scans: {session.scans} | readings: {session.readings}",
-                 f"Entropy: {session.belief.entropy():.3f} bits",
+                 f"Entropy: {session.belief.entropy():.3f} nats",
                  f"Traps: {result['traps']} | score: {result['score']:.2f}",
                  f"Compute time: {session.elapsed:.3f}s", session.last_action,
                  "Complete" if result["success"] else "Move limit reached" if result["capped"] else "Exploring",

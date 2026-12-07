@@ -67,7 +67,10 @@ def test_complete_run_reset_metrics_and_entropy(noise):
     assert result["final_entropy"] == pytest.approx(0)
     assert result["score"] == pytest.approx(10 * result["treasures"] - 5 * result["traps"]
                                             - result["moves"] / 2 - result["seconds"] / 2)
-    assert len(session.entropy_history) == session.scans + 1
+    # the prior, one point per scan, one per pickup
+    assert len(session.entropy_history) == 1 + session.scans + result["treasures"]
+    assert session.entropy_history[-1]["entropy"] == result["final_entropy"]
+    assert session.entropy_history[-1]["moves"] == result["moves"]
     assert len(session.path) == session.moves + 1
     assert "after_10_scans" in session.snapshots
     assert "first_detection_before_confirmation" in session.snapshots
@@ -87,6 +90,7 @@ def test_move_cap_stops_and_keeps_failure_visible():
     assert result["moves"] == 1
     assert not result["success"]
     assert result["capped"]
+    assert session.entropy_history[-1] == dict(scan=1, moves=1, entropy=result["final_entropy"])
     assert not session.step()
 
 
