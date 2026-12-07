@@ -27,8 +27,19 @@ def save_plots(session, directory):
     figure, axis = plt.subplots(figsize=(9, 4))
     axis.plot([row["scan"] for row in session.entropy_history],
               [row["entropy"] for row in session.entropy_history], linewidth=1.5)
-    axis.set(xlabel="Scan batch (0 = prior)", ylabel="Belief entropy (nats)",
-             title="Uncertainty after each scan (includes intervening exact visits)")
+    pickups, moves = [], 0
+    for event in session.events:
+        if event["action"] == "move":
+            moves += 1
+            if event["treasure"]:
+                # the first point logged at this move number is the one right after the pickup
+                pickups.append(next(row for row in session.entropy_history if row["moves"] == moves))
+    if pickups:
+        axis.scatter([row["scan"] for row in pickups], [row["entropy"] for row in pickups],
+                     color="crimson", zorder=3, label="treasure collected")
+        axis.legend()
+    axis.set(xlabel="Scan (0 = prior)", ylabel="Belief entropy (nats)",
+             title="Belief entropy after each scan and each pickup")
     axis.grid(alpha=0.2)
     figure.tight_layout()
     figure.savefig(directory / "entropy.png", dpi=150)

@@ -33,12 +33,16 @@ class BayesianSession:
         self.elapsed = 0.0
         self.path = [self.environment.position]
         self.events = []
-        self.entropy_history = [dict(scan=0, moves=0, entropy=self.belief.entropy())]
+        self.entropy_history = []
+        self._log_entropy()
         self.snapshots = {"initial": self.belief.posterior()}
         self.first_detection = None
         self.last_action = "Ready - treasures are hidden"
         self.scan_next = True
         self.target = None
+
+    def _log_entropy(self):
+        self.entropy_history.append(dict(scan=self.scans, moves=self.moves, entropy=self.belief.entropy()))
 
     def finished(self):
         return self.environment.collected == self.environment.total_treasures or self.moves >= self.max_moves
@@ -59,8 +63,7 @@ class BayesianSession:
                         self.reading_counts[cell] += 1
                     self.scans += 1
                     self.readings += len(cells)
-                    self.entropy_history.append(dict(scan=self.scans, moves=self.moves,
-                                                     entropy=self.belief.entropy()))
+                    self._log_entropy()
                     if self.scans == 10:
                         self.snapshots["after_10_scans"] = self.belief.posterior()
                     self.events.append(dict(action="scan", observations=observations))
@@ -88,6 +91,9 @@ class BayesianSession:
                                             entropy=before_entropy,
                                             entropy_after_confirmation=self.belief.entropy())
                 self.snapshots["first_detection_before_confirmation"] = before
+            # A pickup changes the belief without a scan, and the last move has no scan after it.
+            if treasure or self.finished():
+                self._log_entropy()
             self.scan_next = True
             return True
         finally:

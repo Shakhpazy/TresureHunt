@@ -8,6 +8,6 @@ def test_matrix_exports_all_runs_including_failures(tmp_path):
     assert len(results) == 9
     assert all(row["capped"] for row in results)
     assert json.loads((tmp_path / "runs.json").read_text()) == results
-    assert len((tmp_path / "entropy.csv").read_text().splitlines()) == 19
+    assert len((tmp_path / "entropy.csv").read_text().splitlines()) == 28
     assert len(list(tmp_path.glob("*/trace.json"))) == 9
     assert "n/a" in summary_table(results)
